@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>ระบบติดตามการผ่อนรถ</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;14..32,400;14..32,500;14..32,600;14..32,700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(145deg, #f4f7fc 0%, #e9eef4 100%);
+            padding: 20px;
+            min-height: 100vh;
+            color: #1a2c3e;
+        }
+        .container { max-width: 600px; margin: 0 auto; }
+        .card {
+            background: rgba(255, 255, 255, 0.92);
+            border-radius: 32px;
+            box-shadow: 0 20px 35px -12px rgba(0, 0, 0, 0.1);
+            padding: 24px 20px;
+            margin-bottom: 24px;
+            border: 1px solid rgba(255,255,255,0.5);
+        }
+        .card-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 20px;
+            border-left: 5px solid #2b6e9e;
+            padding-left: 16px;
+        }
+        .card-header i { font-size: 28px; color: #2b6e9e; }
+        .card-header h2 { font-size: 1.5rem; font-weight: 600; }
+        .amount-grid {
+            display: flex;
+            justify-content: space-between;
+            gap: 16px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+        .amount-box {
+            flex: 1;
+            background: #ffffffcc;
+            border-radius: 28px;
+            padding: 18px 12px;
+            text-align: center;
+        }
+        .amount-label {
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            font-weight: 500;
+            color: #5a6e7c;
+        }
+        .amount-value {
+            font-size: 2.2rem;
+            font-weight: 800;
+            margin-top: 8px;
+            color: #1e4663;
+        }
+        .amount-value small { font-size: 0.9rem; }
+        .progress-section { margin: 10px 0 5px; }
+        .progress-label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.8rem;
+            margin-bottom: 6px;
+        }
+        .progress-bar-bg {
+            background: #e2e8f0;
+            border-radius: 40px;
+            height: 12px;
+            overflow: hidden;
+        }
+        .progress-fill {
+            background: linear-gradient(90deg, #2b6e9e, #4aa3cf);
+            width: 0%;
+            height: 100%;
+            border-radius: 40px;
+            transition: width 0.6s ease;
+        }
+        .installment-list {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            max-height: 450px;
+            overflow-y: auto;
+        }
+        .installment-item {
+            background: white;
+            border-radius: 24px;
+            padding: 14px 18px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 12px;
+            border: 1px solid #eef2f8;
+        }
+        .period {
+            font-weight: 700;
+            background: #eef3fc;
+            padding: 6px 14px;
+            border-radius: 40px;
+            color: #1f5e8c;
+        }
+        .amount-paid {
+            font-weight: 600;
+            color: #2c7a47;
+            background: #e6f4ea;
+            padding: 6px 12px;
+            border-radius: 40px;
+        }
+        .slip-link {
+            background: #f0f2f5;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 40px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background-color: rgba(0,0,0,0.85);
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+        .modal-content { max-width: 90%; max-height: 90%; position: relative; }
+        .modal-content img {
+            max-width: 100%;
+            max-height: 90vh;
+            border-radius: 20px;
+        }
+        .close-modal {
+            position: absolute;
+            top: -40px;
+            right: 0;
+            background: white;
+            border: none;
+            font-size: 28px;
+            cursor: pointer;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+        }
+        .loading { text-align: center; padding: 40px; color: #5a6e7c; }
+        .error-msg {
+            background: #ffedea;
+            color: #b33;
+            padding: 14px;
+            border-radius: 24px;
+            text-align: center;
+            margin: 16px 0;
+        }
+        .debug-info {
+            background: #f0f0f0;
+            font-size: 11px;
+            padding: 10px;
+            border-radius: 16px;
+            margin-top: 16px;
+            overflow-x: auto;
+            font-family: monospace;
+        }
+        @media (max-width: 500px) {
+            .installment-item { flex-direction: column; align-items: stretch; }
+            .slip-link { justify-content: center; }
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="card">
+        <div class="card-header">
+            <i class="fas fa-car-side"></i>
+            <h2>สถานะการผ่อนรถ</h2>
+        </div>
+        <div class="amount-grid">
+            <div class="amount-box">
+                <div class="amount-label">ยอดทั้งหมด</div>
+                <div class="amount-value" id="totalAmount">0 <small>฿</small></div>
+            </div>
+            <div class="amount-box">
+                <div class="amount-label">ชำระแล้วทั้งสิ้น</div>
+                <div class="amount-value" id="totalPaid">0 <small>฿</small></div>
+            </div>
+            <div class="amount-box">
+                <div class="amount-label">คงเหลือ</div>
+                <div class="amount-value" id="remainingAmount">0 <small>฿</small></div>
+            </div>
+        </div>
+        <div class="progress-section">
+            <div class="progress-label"><span>ความคืบหน้า</span><span id="percentLabel">0%</span></div>
+            <div class="progress-bar-bg"><div class="progress-fill" id="progressFill"></div></div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <i class="fas fa-chart-pie"></i>
+            <h2>ภาพรวมทางการเงิน</h2>
+        </div>
+        <canvas id="paymentChart" width="400" height="200" style="max-height: 220px; width:100%"></canvas>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <i class="fas fa-receipt"></i>
+            <h2>รายการงวดที่ชำระแล้ว</h2>
+        </div>
+        <div id="installmentsContainer">
+            <div class="loading"><i class="fas fa-spinner fa-pulse"></i> กำลังโหลดข้อมูล...</div>
+        </div>
+        <div id="debugPanel" class="debug-info" style="display:none;"></div>
+    </div>
+    <footer>ข้อมูลจาก Google Sheets • กดสลิปเพื่อดูภาพ popup</footer>
+</div>
+
+<div id="imageModal" class="modal" onclick="closeModal()">
+    <div class="modal-content" onclick="event.stopPropagation()">
+        <button class="close-modal" onclick="closeModal()">&times;</button>
+        <img id="modalImage" src="" alt="Slip preview">
+    </div>
+</div>
+
+<script>
+    const SPREADSHEET_ID = '1xho1wkwdcKjssKpKPzI5LTsK1JbVTaG96HH6GvdeKSE';
+    const SHEET_GID = '0';
+    const TOTAL_LOAN = 50000;
+    const CSV_URL = `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/export?format=csv&gid=${SHEET_GID}`;
+    
+    let chartInstance = null;
+
+    async function fetchSheetData() {
+        try {
+            console.log("📡 กำลังโหลดจาก:", CSV_URL);
+            const response = await fetch(CSV_URL);
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            const csvText = await response.text();
+            console.log("✅ ได้ CSV แล้ว, ความยาว:", csvText.length, "ตัวอักษร");
+            console.log("📄 ตัวอย่าง CSV 200 ตัวแรก:", csvText.substring(0, 200));
+            
+            // แปลง CSV เป็น JSON
+            const workbook = XLSX.read(csvText, { type: 'string' });
+            const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+            const rows = XLSX.utils.sheet_to_json(firstSheet, { header: 1, defval: "" });
+            
+            console.log("📊 จำนวนแถวทั้งหมด:", rows.length);
+            if (rows.length > 0) {
+                console.log("🏷️ แถวที่ 1 (หัวตาราง):", rows[0]);
+                console.log("📋 แถวที่ 2 (ข้อมูลแถวแรก):", rows[1]);
+                console.log("📋 แถวที่ 3:", rows[2]);
+            }
+            
+            if (!rows || rows.length < 2) {
+                console.warn("⚠️ ไม่มีข้อมูล (แถวน้อยกว่า 2)");
+                return [];
+            }
+            
+            // อ่านหัวตาราง - จับคู่แบบกว้างๆ
+            const headers = rows[0].map(cell => String(cell || "").trim().toLowerCase());
+            console.log("🔍 หัวตาราง处理后:", headers);
+            
+            let periodCol = -1, amountCol = -1, slipCol = -1;
+            
+            for (let i = 0; i < headers.length; i++) {
+                const h = headers[i];
+                if (h.includes("งวด") || h === "period" || h === "งวดที่" || h === "ครั้งที่") {
+                    periodCol = i;
+                    console.log(`✅ พบคอลัมน์งวดที่: ${i} ("${h}")`);
+                }
+                if (h.includes("จำนวน") || h.includes("เงิน") || h === "amount" || h === "จ่าย") {
+                    amountCol = i;
+                    console.log(`✅ พบคอลัมน์จำนวนเงิน: ${i} ("${h}")`);
+                }
+                if (h.includes("สลิป") || h.includes("ลิงก์") || h === "slip" || h.includes("รูป") || h.includes("ภาพ")) {
+                    slipCol = i;
+                    console.log(`✅ พบคอลัมน์สลิป: ${i} ("${h}")`);
+                }
+            }
+            
+            // ถ้าหาไม่เจอ ให้ใช้ตำแหน่ง 0,1,2 ตามลำดับ
+            if (periodCol === -1) { periodCol = 0; console.log("⚠️ ใช้ค่าเริ่มต้นคอลัมน์งวดที่ = 0"); }
+            if (amountCol === -1) { amountCol = 1; console.log("⚠️ ใช้ค่าเริ่มต้นคอลัมน์จำนวนเงิน = 1"); }
+            if (slipCol === -1) { slipCol = 2; console.log("⚠️ ใช้ค่าเริ่มต้นคอลัมน์สลิป = 2"); }
+            
+            const records = [];
+            for (let i = 1; i < rows.length; i++) {
+                const row = rows[i];
+                if (!row || row.length === 0) continue;
+                
+                // ข้ามแถวที่ว่างเปล่า (ทุกคอลัมน์为空)
+                let hasData = false;
+                for (let col of [periodCol, amountCol]) {
+                    if (row[col] && String(row[col]).trim() !== "") hasData = true;
+                }
+                if (!hasData) continue;
+                
+                let periodRaw = row[periodCol]?.toString().trim() || "";
+                let amountRaw = row[amountCol]?.toString().trim() || "";
+                let slipRaw = row[slipCol]?.toString().trim() || "";
+                
+                let periodNum = parseInt(periodRaw, 10);
+                if (isNaN(periodNum)) periodNum = i;
+                
+                let amountVal = parseFloat(amountRaw.replace(/[^0-9.-]/g, ''));
+                if (isNaN(amountVal)) amountVal = 0;
+                
+                let imageUrl = "";
+                if (slipRaw) {
+                    if (slipRaw.includes("drive.google.com")) {
+                        const match = slipRaw.match(/[-\w]{25,}/);
+                        if (match) {
+                            imageUrl = `https://drive.google.com/uc?export=view&id=${match[0]}`;
+                        } else {
+                            imageUrl = slipRaw;
+                        }
+                    } else if (slipRaw.startsWith("http")) {
+                        imageUrl = slipRaw;
+                    }
+                }
+                
+                records.push({
+                    period: periodNum,
+                    amount: amountVal,
+                    slipUrl: imageUrl,
+                    rawSlip: slipRaw
+                });
+            }
+            
+            records.sort((a,b) => a.period - b.period);
+            console.log(`✅ พบข้อมูล ${records.length} รายการ`, records);
+            return records;
+            
+        } catch (err) {
+            console.error("❌ ข้อผิดพลาด:", err);
+            return [];
+        }
+    }
+    
+    async function renderDashboard() {
+        const container = document.getElementById('installmentsContainer');
+        const debugPanel = document.getElementById('debugPanel');
+        container.innerHTML = '<div class="loading"><i class="fas fa-spinner fa-pulse"></i> กำลังโหลด...</div>';
+        
+        let payments = [];
+        try {
+            payments = await fetchSheetData();
+        } catch(e) {
+            container.innerHTML = `<div class="error-msg"><i class="fas fa-exclamation-triangle"></i> โหลดล้มเหลว: ${e.message}</div>`;
+            return;
+        }
+        
+        // แสดง debug info (กดเพื่อแสดง)
+        debugPanel.style.display = 'block';
+        debugPanel.innerHTML = `<strong>🔧 ข้อมูลดีบัก:</strong><br>
+        📍 CSV URL: ${CSV_URL}<br>
+        📊 พบรายการชำระ: ${payments.length} รายการ<br>
+        💰 ยอดรวมที่จ่าย: ${payments.reduce((s,p)=>s+p.amount,0).toLocaleString()} บาท<br>
+        📋 ตัวอย่างข้อมูล: ${JSON.stringify(payments.slice(0,2), null, 2)}<br>
+        <span style="color:#888;">💡 ถ้าไม่เห็นข้อมูล ให้เปิด Console (F12) แล้วรีเฟรช</span>`;
+        
+        if (!payments.length) {
+            container.innerHTML = `<div class="error-msg">
+                <strong>⚠️ ไม่พบข้อมูลในชีท</strong><br>
+                สาเหตุที่เป็นไปได้:<br>
+                1. แถวที่ 1 ต้องเป็นหัวตาราง (เช่น "งวดที่", "จำนวนเงิน", "ลิงก์สลิป")<br>
+                2. ชีทที่กรอกข้อมูลต้องเป็นชีทแรก (gid=0)<br>
+                3. ต้องตั้งค่าแชร์เป็น "Anyone with link can view"<br>
+                <br>
+                <a href="${CSV_URL}" target="_blank" style="color:#2b6e9e;">🔗 คลิกทดสอบเปิด CSV โดยตรง</a>
+            </div>`;
+            updateSummaryAndChart(0, TOTAL_LOAN);
+            return;
+        }
+        
+        let totalPaid = payments.reduce((sum,p) => sum + p.amount, 0);
+        updateSummaryAndChart(totalPaid, TOTAL_LOAN);
+        
+        let html = `<div class="installment-list">`;
+        for (let item of payments) {
+            const formattedAmount = item.amount.toLocaleString('th-TH');
+            const hasSlip = item.slipUrl && item.slipUrl.length > 5;
+            html += `
+                <div class="installment-item">
+                    <div class="installment-left">
+                        <span class="period">งวดที่ ${item.period}</span>
+                        <span class="amount-paid">${formattedAmount} บาท</span>
+                    </div>
+                    ${hasSlip ? `<button class="slip-link" data-img="${item.slipUrl}"><i class="fas fa-receipt"></i> ดูสลิป</button>` : `<span style="padding:8px 16px;"><i class="fas fa-image-slash"></i> ไม่มีสลิป</span>`}
+                </div>
+            `;
+        }
+        html += `</div>`;
+        container.innerHTML = html;
+        
+        document.querySelectorAll('.slip-link[data-img]').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                showModalImage(btn.getAttribute('data-img'));
+            });
+        });
+    }
+    
+    function updateSummaryAndChart(totalPaid, totalLoan) {
+        const remaining = Math.max(0, totalLoan - totalPaid);
+        document.getElementById('totalAmount').innerHTML = totalLoan.toLocaleString('th-TH') + ' <small>฿</small>';
+        document.getElementById('totalPaid').innerHTML = totalPaid.toLocaleString('th-TH') + ' <small>฿</small>';
+        document.getElementById('remainingAmount').innerHTML = remaining.toLocaleString('th-TH') + ' <small>฿</small>';
+        const percent = (totalPaid / totalLoan) * 100;
+        const percentFixed = Math.min(100, percent).toFixed(1);
+        document.getElementById('percentLabel').innerHTML = `${percentFixed}%`;
+        document.getElementById('progressFill').style.width = `${percentFixed}%`;
+        
+        if (chartInstance) chartInstance.destroy();
+        const ctx = document.getElementById('paymentChart').getContext('2d');
+        chartInstance = new Chart(ctx, {
+            type: 'doughnut',
+            data: {
+                labels: ['ชำระแล้ว', 'คงเหลือ'],
+                datasets: [{
+                    data: [totalPaid, remaining],
+                    backgroundColor: ['#2b6e9e', '#d9e2ec'],
+                    borderWidth: 0,
+                    cutout: '65%',
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    legend: { position: 'bottom' },
+                    tooltip: { callbacks: { label: (ctx) => `${ctx.label}: ${ctx.raw.toLocaleString('th-TH')} บาท` } }
+                }
+            }
+        });
+    }
+    
+    function showModalImage(url) {
+        const modal = document.getElementById('imageModal');
+        const modalImg = document.getElementById('modalImage');
+        modalImg.src = url;
+        modal.style.display = 'flex';
+    }
+    
+    function closeModal() {
+        document.getElementById('imageModal').style.display = 'none';
+        document.getElementById('modalImage').src = '';
+    }
+    
+    renderDashboard();
+    setInterval(() => renderDashboard(), 120000);
+</script>
+</body>
+</html>
